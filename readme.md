@@ -20,9 +20,9 @@ application.
 First, if you haven't already done so, 
 [sign up for your free Plaid API keys](https://dashboard.plaid.com/signup).
 
-You may not have access to Identity Verification initially. Confirm your access
-in the Plaid Dashboard by looking for the "Identity Verification" product in the
-left-hand nav bar, under the "Products" grouping. If it's not present, go to the [Products page in the Dashboard](https://dashboard.plaid.com/settings/team/products) and click "Enable Sandbox" under Identity Verification.
+Identity Verification is available in Sandbox by default, so you can find it in
+the Plaid Dashboard under "Products" in the left-hand nav. To use it in
+Production, contact your account manager, or [contact sales](https://plaid.com/contact/) if you're new to Plaid.
 
 
 ## 2. Clone the repository
@@ -49,7 +49,7 @@ for this application to run.
 ## 4. Create an Identity Verification template if you don't have one already
 
 1. Head over to the "Identity Verification" section of the dashboard
-   (you can find it under "Products" in the left nav). If you don't see it, enable Sandbox access from the [Products page](https://dashboard.plaid.com/settings/team/products) as described in step 1.
+   (you can find it under "Products" in the left nav).
 2. Switch the toggle on the upper right of your screen to Sandbox to set up a
    template in Sandbox mode
 3. If there's already an Identity Verification template you want to use, you can
@@ -75,8 +75,9 @@ enter a real working URL as your privacy policy link. You should
 
    Selfie Behavior 
    - Selfie check asks your user to verify they are a real person by capturing
-     footage of themselves on their phone. Sandbox mode doesn't use selfie so the
-     Selfie Behavior you select doesn't really matter.
+     footage of themselves on their phone. In Sandbox, users go through the
+     Selfie and Liveness steps and the selfie check always passes, so the Selfie
+     Behavior you select only changes whether those steps appear.
 
 8. You can leave **Rulesets** with the default values for now, but we'll come
    back to this soon.
@@ -270,8 +271,7 @@ or share this information with the user.
 Once a user has completed an Identity Verification attempt, they typically
 cannot retry it without you, the developer, initiating it on their behalf. To do
 this, select the user's Identity Verification attempt in the Plaid dashboard
-(whether it has succeeded or failed) and click the **Request Retry** option
-underneath their name. You can choose to retry the entire attempt from the
+(whether it has succeeded or failed) and click **Actions > Request retry**. You can choose to retry the entire attempt from the
 beginning, or perform a special Identity Verification flow.
 
 Note that requesting a retry will create a new Identity Verification session.
@@ -335,8 +335,8 @@ Again, make sure to view the code for the full details, but essentially:
 3. Note that because of the way our application works, we already have a link
    token generated before we make a call to `/identity_verification/create`.
    This is fine -- there's no need to regenerate a new Link token.
-4. When the client runs Link, Identity Verification will see that the `user_id`
-   which was used to generate the Link token is the same as the `user_id` which
+4. When the client runs Link, Identity Verification will see that the `client_user_id`
+   which was used to generate the Link token is the same as the `client_user_id` which
    was used to create an Identity Verification session, and it won't ask the user
    to enter information that it already received in step 1.
 5. We then proceed with steps 3-6 in the Standard flow. The Identity
