@@ -208,11 +208,11 @@ app.post("/server/prefill_idv_data", async (req, res, next) => {
     const userId = getLoggedInUserId(req);
 
     const response = await plaidClient.identityVerificationCreate({
+      client_user_id: userId,
       is_shareable: false,
       template_id: ID_VER_TEMPLATE,
       is_idempotent: true,
       user: {
-        client_user_id: userId,
         name: { family_name: "Knope", given_name: "Leslie" },
         address: {
           street: "123 Main St.",
@@ -376,11 +376,11 @@ app.post("/server/generate_shareable_url", async (req, res, next) => {
     const { email } = await getUserObject(userId);
 
     const response = await plaidClient.identityVerificationCreate({
+      client_user_id: userId,
       is_shareable: true,
       template_id: ID_VER_TEMPLATE,
       is_idempotent: true,
       user: {
-        client_user_id: userId,
         email_address: email,
       },
     });
@@ -410,12 +410,12 @@ app.post("/server/server_side_idv", async (req, res, next) => {
     const { email } = await getUserObject(userId);
 
     const response = await plaidClient.identityVerificationCreate({
+      client_user_id: userId,
       is_shareable: false,
       template_id: DATA_SOURCE_ONLY_NO_SMS_ID,
       is_idempotent: true,
       gave_consent: true,
       user: {
-        client_user_id: userId,
         email_address: email,
         name: { family_name: "Knope", given_name: "Leslie" },
         address: {
