@@ -7,10 +7,10 @@ const escape = require("escape-html");
 const cookieParser = require("cookie-parser");
 const { v4: uuidv4 } = require("uuid");
 const {
-  Configuration,
-  PlaidEnvironments,
-  PlaidApi,
-  IDNumberType,
+  PlaidClient,
+  PlaidEnvironment,
+  PlaidError,
+  Plaid,
 } = require("plaid");
 
 const { getWebhookServer } = require("./webhookServer");
@@ -63,18 +63,15 @@ dbWrapper
   });
 
 // Set up the Plaid client library
-const plaidConfig = new Configuration({
-  basePath: PlaidEnvironments[PLAID_ENV],
-  baseOptions: {
-    headers: {
-      "PLAID-CLIENT-ID": process.env.PLAID_CLIENT_ID,
-      "PLAID-SECRET": process.env.PLAID_SECRET,
-      "Plaid-Version": "2020-09-14",
-    },
-  },
+const plaidClient = new PlaidClient({
+  clientId: process.env.PLAID_CLIENT_ID,
+  secret: process.env.PLAID_SECRET,
+  version: "2020-09-14",
+  environment:
+    PLAID_ENV === "production"
+      ? PlaidEnvironment.Production
+      : PlaidEnvironment.Sandbox,
 });
-
-const plaidClient = new PlaidApi(plaidConfig);
 
 /**
  * Methods and endpoints for signing in, signing out, and creating new users.
@@ -207,7 +204,7 @@ app.post("/server/prefill_idv_data", async (req, res, next) => {
   try {
     const userId = getLoggedInUserId(req);
 
-    const response = await plaidClient.identityVerificationCreate({
+    const response = await plaidClient.identity.verification.create({
       client_user_id: userId,
       is_shareable: false,
       template_id: ID_VER_TEMPLATE,
@@ -224,9 +221,9 @@ app.post("/server/prefill_idv_data", async (req, res, next) => {
         date_of_birth: "1975-01-18",
       },
     });
-    const idvSession = response.data.id;
+    const idvSession = response.id;
     await updateLatestIDVSession(userId, idvSession);
-    res.json(response.data);
+    res.json(response);
   } catch (error) {
     next(error);
   }
@@ -249,7 +246,7 @@ app.post("/server/generate_link_token_for_idv", async (req, res, next) => {
     if (email != null && email !== "") {
       userObject.email_address = email;
     }
-    const tokenResponse = await plaidClient.linkTokenCreate({
+    const tokenResponse = await plaidClient.link.createToken({
       user: userObject,
       products: ["identity_verification"],
       identity_verification: {
@@ -259,7 +256,7 @@ app.post("/server/generate_link_token_for_idv", async (req, res, next) => {
       language: "en",
       country_codes: ["US"],
     });
-    res.json(tokenResponse.data);
+    res.json(tokenResponse);
   } catch (error) {
     console.log(`Running into an error!`);
     next(error);
@@ -275,10 +272,10 @@ app.post("/server/generate_link_token_for_idv", async (req, res, next) => {
  * @returns {string} The status of our user's Identity Verification attempt
  */
 const updateUserRecordForIDVSession = async (idvSession) => {
-  const IDVResult = await plaidClient.identityVerificationGet({
+  const IDVResult = await plaidClient.identity.verification.get({
     identity_verification_id: idvSession,
   });
-  const IDVData = IDVResult.data;
+  const IDVData = IDVResult;
   console.dir(IDVData, { colors: true, depth: null });
   if (IDVData.status !== "success") {
     // If the status isn't "success", then we can't verify them -- this
@@ -375,7 +372,7 @@ app.post("/server/generate_shareable_url", async (req, res, next) => {
     const userId = getLoggedInUserId(req);
     const { email } = await getUserObject(userId);
 
-    const response = await plaidClient.identityVerificationCreate({
+    const response = await plaidClient.identity.verification.create({
       client_user_id: userId,
       is_shareable: true,
       template_id: ID_VER_TEMPLATE,
@@ -384,9 +381,9 @@ app.post("/server/generate_shareable_url", async (req, res, next) => {
         email_address: email,
       },
     });
-    const idvSession = response.data.id;
+    const idvSession = response.id;
     await updateLatestIDVSession(userId, idvSession);
-    res.json(response.data);
+    res.json(response);
   } catch (error) {
     next(error);
   }
@@ -409,7 +406,7 @@ app.post("/server/server_side_idv", async (req, res, next) => {
     const userId = getLoggedInUserId(req);
     const { email } = await getUserObject(userId);
 
-    const response = await plaidClient.identityVerificationCreate({
+    const response = await plaidClient.identity.verification.create({
       client_user_id: userId,
       is_shareable: false,
       template_id: DATA_SOURCE_ONLY_NO_SMS_ID,
@@ -428,14 +425,14 @@ app.post("/server/server_side_idv", async (req, res, next) => {
         date_of_birth: "1975-01-18",
         phone_number: "+12345678909",
         id_number: {
-          type: IDNumberType.UsSsnLast4,
+          type: Plaid.IdNumberType.UsSsnLast4,
           value: "6789",
         },
       },
     });
-    const idvSession = response.data.id;
+    const idvSession = response.id;
     await updateLatestIDVSession(userId, idvSession);
-    res.json(response.data);
+    res.json(response);
   } catch (error) {
     next(error);
   }
@@ -456,10 +453,10 @@ app.get("/server/debug/show_most_recent_idv", async (req, res, next) => {
       res.json({});
       return;
     }
-    const IDVResult = await plaidClient.identityVerificationGet({
+    const IDVResult = await plaidClient.identity.verification.get({
       identity_verification_id: most_recent_idv_session,
     });
-    res.json(IDVResult.data);
+    res.json(IDVResult);
   } catch (error) {
     next(error);
   }
@@ -476,13 +473,13 @@ app.get("/server/debug/show_most_recent_idv", async (req, res, next) => {
 app.get("/server/debug/fetch_user_idv_list", async (req, res, next) => {
   try {
     const userId = getLoggedInUserId(req);
-    const IDVResult = await plaidClient.identityVerificationList({
+    const IDVResult = await plaidClient.identity.verification.list({
       client_user_id: userId,
       template_id: ID_VER_TEMPLATE,
     });
     // This does contain a cursor in case there's more than 1 page of results.
     // We're going to ignore that for now.
-    res.json(IDVResult.data["identity_verifications"]);
+    res.json(IDVResult.response["identity_verifications"]);
   } catch (error) {
     next(error);
   }
@@ -518,8 +515,8 @@ app.post(
 const errorHandler = function (err, req, res, next) {
   console.error(`Your error:`);
   console.error(err);
-  if (err.response?.data != null) {
-    res.status(500).send(err.response.data);
+  if (err instanceof PlaidError) {
+    res.status(500).send(err.body);
   } else {
     res.status(500).send({
       error_code: "OTHER_ERROR",
