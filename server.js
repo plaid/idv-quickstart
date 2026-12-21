@@ -267,7 +267,7 @@ app.post("/server/generate_link_token_for_idv", async (req, res, next) => {
 });
 
 /**
- * This will make a call to /identity_verification/individual/get and update
+ * This will make a call to /identity_verification/get and update
  * our user database based on the results we get back from that API call.
  *
  * @param {string} idvSession The IDV session that we'll use for updating a
