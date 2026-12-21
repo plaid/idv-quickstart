@@ -193,7 +193,7 @@ const startLinkIDV = async function () {
 
 /**
  * Tell our server that our user is done with IDV -- our server can then
- * make a call to /identity_verification/individual/get to fetch the status
+ * make a call to /identity_verification/get to fetch the status
  * of this user and record it in our database.
  *
  * @param {string} linkSessionId The session ID of our current IDV attempt

@@ -272,7 +272,8 @@ Once a user has completed an Identity Verification attempt, they typically
 cannot retry it without you, the developer, initiating it on their behalf. To do
 this, select the user's Identity Verification attempt in the Plaid dashboard
 (whether it has succeeded or failed) and click **Actions > Request retry**. You can choose to retry the entire attempt from the
-beginning, or perform a special Identity Verification flow.
+beginning, or perform a special Identity Verification flow. You can also request
+a retry through the API by calling `/identity_verification/retry`.
 
 Note that requesting a retry will create a new Identity Verification session.
 You can see a list of all of the user's Identity Verification sessions by
@@ -301,9 +302,12 @@ dashboard:
 - Click **Open Editor**
 - In the Identity Verification editor, select the **Rulesets** section
 - Select **Risk Rules**
-- Change the Acceptable Risk Level of **Network Risk** from "Medium Risk" to
-  "High Risk"
+- Change the Acceptable Risk Level of **Network Risk** and **Device Risk** from
+  "Medium Risk" to "High Risk"
 - Click **Publish Changes**
+
+Make sure to set the Acceptable Risk Levels back to your desired settings before
+launching in Production.
 
 ## 2. The Pre-fill flow
 
