@@ -10,6 +10,8 @@ backend, and vanilla JavaScript on the frontend.
 
 For a video tour and walkthrough of this sample app, check out the [Plaid Identity Verification: Demo Video](https://www.youtube.com/watch?v=5EZwC5w6KCw).
 
+If you are following along in the video and would like to see a full comparison of all of the changes to the code shown in the video, see [Appendix: Differences from the Video](#appendix-differences-from-the-video).
+
 # Installation
 
 We recommend having Node 20.19+ or 22.12+ before attempting to run this
@@ -481,3 +483,17 @@ original Identity Verification template.
    the server will pretend as though it has received a webhook for this user by
    looking up the most recent Identity Verification session ID that we have
    stored for this user and then running steps 3-4.
+
+# Appendix: Differences from the Video
+
+The current app differs from the code shown in the video in these ways:
+
+| In the video | In this repo |
+|---|---|
+| `server.js` imports `Configuration`, `PlaidEnvironments`, `PlaidApi`, and `IDNumberType` from `plaid` | It imports `PlaidClient`, `PlaidEnvironment`, `PlaidError`, and `Plaid` |
+| Responses under `.data`, such as `response.data.id` | Responses returned directly, such as `response.id` |
+| `linkTokenCreate` | `link.createToken` |
+| `identityVerificationGet` | `identity.verification.get` |
+| `identityVerificationCreate` | `identity.verification.create` |
+| `prefill_idv_data` sends `client_user_id` inside `user` | It sends `client_user_id` at the top level of the request |
+| `LIGHTNING_ONLY_NO_SMS_ID` in `.env` | `DATA_SOURCE_ONLY_NO_SMS_ID`, since Lightning Verification is now called Data Source Verification |
