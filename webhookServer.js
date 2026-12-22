@@ -94,7 +94,7 @@ function handleIdVerWebhook(code, requestBody) {
 const errorHandler = function (err, req, res, next) {
   console.error(`Your error:`);
   console.error(err);
-  if (err instanceof PlaidError) {
+  if (err instanceof PlaidError && err.body != null) {
     res.status(500).send(err.body);
   } else {
     res.status(500).send({
