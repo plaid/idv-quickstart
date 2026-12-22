@@ -14,7 +14,7 @@ Since the creation of the video, this sample app has been migrated to a newer Pl
 
 # Installation
 
-We recommend having Node 20.19+ or 22.12+ before attempting to run this
+We recommend having Node 22.12+ before attempting to run this
 application.
 
 ## 1. Make sure you have access to Identity Verification
