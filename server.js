@@ -1,8 +1,7 @@
 require("dotenv").config({ quiet: true });
 const express = require("express");
 const fs = require("fs");
-const sqlite3 = require("sqlite3").verbose();
-const dbWrapper = require("sqlite");
+const Database = require("better-sqlite3");
 const escape = require("escape-html");
 const cookieParser = require("cookie-parser");
 const { v4: uuidv4 } = require("uuid");
@@ -16,7 +15,6 @@ const {
 const { getWebhookServer } = require("./webhookServer");
 
 const databaseFile = "./database/appdata.db";
-let db;
 
 const APP_PORT = process.env.APP_PORT || 8000;
 const ID_VER_TEMPLATE = process.env.TEMPLATE_ID;
@@ -41,26 +39,18 @@ const server = app.listen(APP_PORT, function () {
 
 // Set up our database
 const existingDatabase = fs.existsSync(databaseFile);
-dbWrapper
-  .open({ filename: databaseFile, driver: sqlite3.Database })
-  .then(async (dBase) => {
-    db = dBase;
-    try {
-      if (!existingDatabase) {
-        // Database doesn't exist yet -- let's create it!
-        // Using UUIDs (instead of a simple auto-incrementing integer) for the
-        // userID because you might drop and create the table multiple times and
-        // this just makes it easier.
-        await db.run(
-          "CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT NOT NULL, first_name TEXT, last_name TEXT, email TEXT, phone TEXT, is_verified BOOLEAN, idv_status TEXT, most_recent_idv_session TEXT)"
-        );
-      } else {
-        console.log("Database is up and running!");
-      }
-    } catch (dbError) {
-      console.error(dbError);
-    }
-  });
+const db = new Database(databaseFile);
+if (!existingDatabase) {
+  // Database doesn't exist yet -- let's create it!
+  // Using UUIDs (instead of a simple auto-incrementing integer) for the
+  // userID because you might drop and create the table multiple times and
+  // this just makes it easier.
+  db.exec(
+    "CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT NOT NULL, first_name TEXT, last_name TEXT, email TEXT, phone TEXT, is_verified BOOLEAN, idv_status TEXT, most_recent_idv_session TEXT)"
+  );
+} else {
+  console.log("Database is up and running!");
+}
 
 // Set up the Plaid client library
 const plaidClient = new PlaidClient({
@@ -83,9 +73,8 @@ const getLoggedInUserId = function (req) {
   return req.cookies["signedInUser"];
 };
 
-const getUserObject = async function (userId) {
-  const result = await db.get(`SELECT * FROM users WHERE id="${userId}"`);
-  return result;
+const getUserObject = function (userId) {
+  return db.prepare("SELECT * FROM users WHERE id = ?").get(userId);
 };
 
 app.post("/server/create_new_user", async (req, res, next) => {
@@ -93,11 +82,11 @@ app.post("/server/create_new_user", async (req, res, next) => {
     const username = escape(req.body.username);
     const email = escape(req.body.email);
     const userId = uuidv4();
-    const result = await db.run(
-      `INSERT INTO users(id, username, email) VALUES("${userId}", "${username}", "${email}")`
-    );
+    const result = db
+      .prepare("INSERT INTO users(id, username, email) VALUES(?, ?, ?)")
+      .run(userId, username, email);
     console.log(`User creation result is ${JSON.stringify(result)}`);
-    if (result["lastID"] != null) {
+    if (result.changes > 0) {
       res.cookie("signedInUser", userId, {
         maxAge: 900000,
         httpOnly: true,
@@ -137,7 +126,7 @@ app.post("/server/sign_out", async (req, res, next) => {
 
 app.get("/server/list_all_users", async (req, res, next) => {
   try {
-    const result = await db.all(`SELECT id, username FROM users`);
+    const result = db.prepare("SELECT id, username FROM users").all();
     res.json(result);
   } catch (error) {
     next(error);
@@ -153,7 +142,7 @@ app.get("/server/get_basic_user_info", async (req, res, next) => {
     console.log(`Your userID is ${userId}`);
     let result;
     if (userId != null) {
-      const userObject = await getUserObject(userId);
+      const userObject = getUserObject(userId);
       if (userObject == null) {
         // This probably means your cookies are messed up.
         res.clearCookie("signedInUser");
@@ -183,7 +172,7 @@ app.get("/server/get_full_user_info", async (req, res, next) => {
     const userId = getLoggedInUserId(req);
     let result;
     if (userId != null) {
-      result = await getUserObject(userId);
+      result = getUserObject(userId);
     } else {
       result = null;
     }
@@ -222,7 +211,7 @@ app.post("/server/prefill_idv_data", async (req, res, next) => {
       },
     });
     const idvSession = response.id;
-    await updateLatestIDVSession(userId, idvSession);
+    updateLatestIDVSession(userId, idvSession);
     res.json(response);
   } catch (error) {
     next(error);
@@ -241,7 +230,7 @@ app.post("/server/generate_link_token_for_idv", async (req, res, next) => {
     // You should always include the users email if you have it, as we use it
     // to perform several different fraud checks. While not required, we
     // recommend that you verify the user's email.
-    const { email } = await getUserObject(userId);
+    const { email } = getUserObject(userId);
     const userObject = { client_user_id: userId };
     if (email != null && email !== "") {
       userObject.email_address = email;
@@ -282,28 +271,25 @@ const updateUserRecordForIDVSession = async (idvSession) => {
     // It'll be up to you to decide if you want to mark their is_verified
     // status as `false` if it was previously `true`. This would be pretty
     // unusual.
-    await db.run(
+    db.prepare(
       "UPDATE users SET is_verified = ?, idv_status = ?, " +
-        "most_recent_idv_session = ? WHERE id = ? ",
-      false,
-      IDVData.status,
-      idvSession,
-      IDVData.client_user_id
-    );
+        "most_recent_idv_session = ? WHERE id = ? "
+    ).run(0, IDVData.status, idvSession, IDVData.client_user_id);
   } else {
     // If the status is "success", let's populate our database with the values
     // we get back from the endpoint. Note that we're also getting our client
     // id from the endpoint as well instead of getting it from the user cookie
     // -- this avoids the situation of a user trying to send us back another
     // user's IDV session.
-    await db.run(
+    db.prepare(
       "UPDATE users SET first_name = ?, last_name = ?, phone = ?, " +
         "is_verified = ?, idv_status = ?,  most_recent_idv_session = ? " +
-        " WHERE id = ?",
+        " WHERE id = ?"
+    ).run(
       IDVData.user.name.given_name,
       IDVData.user.name.family_name,
       IDVData.user.phone_number,
-      true,
+      1,
       IDVData.status,
       idvSession,
       IDVData.client_user_id
@@ -320,13 +306,10 @@ const updateUserRecordForIDVSession = async (idvSession) => {
  * Verification attempt
  * @returns
  */
-const updateLatestIDVSession = async function (userId, idvSession) {
-  const result = await db.run(
-    "UPDATE users SET most_recent_idv_session = ? WHERE id = ?",
-    idvSession,
-    userId
-  );
-  return result;
+const updateLatestIDVSession = function (userId, idvSession) {
+  return db
+    .prepare("UPDATE users SET most_recent_idv_session = ? WHERE id = ?")
+    .run(idvSession, userId);
 };
 
 /**
@@ -339,7 +322,7 @@ const updateLatestIDVSession = async function (userId, idvSession) {
 app.post("/server/set_recent_idv_session", async (req, res, next) => {
   try {
     const userId = getLoggedInUserId(req);
-    const result = await updateLatestIDVSession(userId, req.body.idvSession);
+    const result = updateLatestIDVSession(userId, req.body.idvSession);
     res.json({ status: result });
   } catch (error) {
     next(error);
@@ -369,7 +352,7 @@ app.post("/server/idv_complete", async (req, res, next) => {
 app.post("/server/generate_shareable_url", async (req, res, next) => {
   try {
     const userId = getLoggedInUserId(req);
-    const { email } = await getUserObject(userId);
+    const { email } = getUserObject(userId);
 
     const response = await plaidClient.identity.verification.create({
       client_user_id: userId,
@@ -381,7 +364,7 @@ app.post("/server/generate_shareable_url", async (req, res, next) => {
       },
     });
     const idvSession = response.id;
-    await updateLatestIDVSession(userId, idvSession);
+    updateLatestIDVSession(userId, idvSession);
     res.json(response);
   } catch (error) {
     next(error);
@@ -403,7 +386,7 @@ app.post("/server/generate_shareable_url", async (req, res, next) => {
 app.post("/server/server_side_idv", async (req, res, next) => {
   try {
     const userId = getLoggedInUserId(req);
-    const { email } = await getUserObject(userId);
+    const { email } = getUserObject(userId);
 
     const response = await plaidClient.identity.verification.create({
       client_user_id: userId,
@@ -430,7 +413,7 @@ app.post("/server/server_side_idv", async (req, res, next) => {
       },
     });
     const idvSession = response.id;
-    await updateLatestIDVSession(userId, idvSession);
+    updateLatestIDVSession(userId, idvSession);
     res.json(response);
   } catch (error) {
     next(error);
@@ -447,7 +430,7 @@ app.post("/server/server_side_idv", async (req, res, next) => {
 app.get("/server/debug/show_most_recent_idv", async (req, res, next) => {
   try {
     const userId = getLoggedInUserId(req);
-    const { most_recent_idv_session } = await getUserObject(userId);
+    const { most_recent_idv_session } = getUserObject(userId);
     if (most_recent_idv_session == null || most_recent_idv_session == "") {
       res.json({});
       return;
@@ -496,7 +479,7 @@ app.post(
       const userId = getLoggedInUserId(req);
       // Normally, we could receive the IDV Session ID from the webhook. Here,
       // we'll just look up what we stored in our database
-      const { most_recent_idv_session } = await getUserObject(userId);
+      const { most_recent_idv_session } = getUserObject(userId);
       const status = await updateUserRecordForIDVSession(
         most_recent_idv_session
       );
