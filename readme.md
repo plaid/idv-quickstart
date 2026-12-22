@@ -497,4 +497,3 @@ Since the creation of the video, this sample app has been migrated to a newer Pl
 | `identityVerificationCreate` | `identity.verification.create` |
 | `prefill_idv_data` sends `client_user_id` inside `user` | It sends `client_user_id` at the top level of the request |
 | `LIGHTNING_ONLY_NO_SMS_ID` in `.env` | `DATA_SOURCE_ONLY_NO_SMS_ID`, since Lightning Verification is now called Data Source Verification |
-| `sqlite3` and `sqlite` packages, with `await db.get(...)` / `db.run(...)` | `better-sqlite3`, with synchronous `db.prepare(...).get()` / `.run()` |
