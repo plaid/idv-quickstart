@@ -1,4 +1,5 @@
 const express = require("express");
+const { PlaidError } = require("plaid");
 
 // The main server injects this via getWebhookServer() so that this file
 // doesn't need to require("./server") -- that would create a circular
@@ -93,8 +94,8 @@ function handleIdVerWebhook(code, requestBody) {
 const errorHandler = function (err, req, res, next) {
   console.error(`Your error:`);
   console.error(err);
-  if (err.response?.data != null) {
-    res.status(500).send(err.response.data);
+  if (err instanceof PlaidError && err.body != null) {
+    res.status(500).send(err.body);
   } else {
     res.status(500).send({
       error_code: "OTHER_ERROR",
