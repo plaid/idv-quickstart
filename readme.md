@@ -10,7 +10,7 @@ backend, and vanilla JavaScript on the frontend.
 
 For a video tour and walkthrough of this sample app, check out the [Plaid Identity Verification: Demo Video](https://www.youtube.com/watch?v=5EZwC5w6KCw).
 
-Since the creation of the video, this sample app has been migrated to a newer SDK version. If you are following along in the video and would like to see a full comparison of all of the changes to the code shown in the video, see [Appendix: Differences from the Video](#appendix-differences-from-the-video).
+Since the creation of the video, this sample app has been migrated to a newer Plaid SDK version. If you are following along in the video and would like to see a full comparison of all of the changes to the code shown in the video, see [Appendix: Differences from the Video](#appendix-differences-from-the-video).
 
 # Installation
 
@@ -486,7 +486,7 @@ original Identity Verification template.
 
 # Appendix: Differences from the Video
 
-Since the creation of the video, this sample app has been migrated to a newer SDK version. The current app differs from the code shown in the video in these ways:
+Since the creation of the video, this sample app has been migrated to a newer Plaid SDK version. The current app differs from the code shown in the video in these ways:
 
 | In the video | In this repo |
 |---|---|
