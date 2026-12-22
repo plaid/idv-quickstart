@@ -272,10 +272,9 @@ app.post("/server/generate_link_token_for_idv", async (req, res, next) => {
  * @returns {string} The status of our user's Identity Verification attempt
  */
 const updateUserRecordForIDVSession = async (idvSession) => {
-  const IDVResult = await plaidClient.identity.verification.get({
+  const IDVData = await plaidClient.identity.verification.get({
     identity_verification_id: idvSession,
   });
-  const IDVData = IDVResult;
   console.dir(IDVData, { colors: true, depth: null });
   if (IDVData.status !== "success") {
     // If the status isn't "success", then we can't verify them -- this
